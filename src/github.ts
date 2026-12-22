@@ -1,8 +1,15 @@
 const LABEL = /^No contributions|^([\d,]+) contributions?/;
 
+/** `status` is the HTTP status that fits the problem, for the website. */
+export class GitHubError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 export function normalizeUsername(input: string): string {
   const username = input.trim().replace(/^@/, "");
-  if (!/^[a-z\d](?:[a-z\d_-]{0,38})$/i.test(username)) throw new Error(`"${input}" is not a GitHub username`);
+  if (!/^[a-z\d](?:[a-z\d_-]{0,38})$/i.test(username)) throw new GitHubError(`"${input}" is not a GitHub username`, 400);
   return username;
 }
 
@@ -24,22 +31,22 @@ export function parseCalendar(html: string, year: number): Map<string, number> {
   const heading = /([\d,]+)\s+contributions?\s+in\s+\d{4}/.exec(html)?.[1];
   const sum = [...days.values()].reduce((a, b) => a + b, 0);
   if (days.size < 365 || heading === undefined || Number(heading.replaceAll(",", "")) !== sum) {
-    throw new Error("GitHub's profile page has changed, so this version cannot read it. Pass a folder of repositories instead.");
+    throw new GitHubError("GitHub's profile page has changed, so this version cannot read it.", 502);
   }
   return days;
 }
 
 /** The only network request in this tool. It sends the username and nothing else. */
-export async function fetchContributions(username: string, year: number): Promise<Map<string, number>> {
+export async function fetchContributions(username: string, year: number, init: RequestInit = {}): Promise<Map<string, number>> {
   const url = `https://github.com/users/${encodeURIComponent(username)}/contributions?from=${year}-01-01&to=${year}-12-31`;
   let response: Response;
   try {
-    response = await fetch(url, { headers: { "user-agent": "dev-wrapped" }, signal: AbortSignal.timeout(20_000) });
+    response = await fetch(url, { ...init, headers: { "user-agent": "dev-wrapped" }, signal: AbortSignal.timeout(20_000) });
   } catch {
-    throw new Error("Could not reach GitHub. Check your connection, or pass a folder of repositories to work offline.");
+    throw new GitHubError("Could not reach GitHub. Try again in a moment.", 502);
   }
-  if (response.status === 404) throw new Error(`GitHub has no user called ${username}`);
-  if (response.status === 429) throw new Error("GitHub is limiting requests right now. Try again in a few minutes.");
-  if (!response.ok) throw new Error(`GitHub answered with an error (${response.status}). Try again later.`);
+  if (response.status === 404) throw new GitHubError(`GitHub has no user called ${username}`, 404);
+  if (response.status === 429) throw new GitHubError("GitHub is limiting requests right now. Try again in a few minutes.", 503);
+  if (!response.ok) throw new GitHubError(`GitHub answered with an error (${response.status}). Try again later.`, 502);
   return parseCalendar(await response.text(), year);
 }

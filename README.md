@@ -64,6 +64,14 @@ npm test
 node dist/cli.js --sample
 ```
 
+The website in `web/` makes the same poster in the browser. It is a Cloudflare Worker that reuses the code in `src/`.
+
+| Command | What it does |
+| --- | --- |
+| `npm run web` | Run the website at `http://localhost:8787` |
+| `npm run web:check` | Type-check it |
+| `npm run web:images` | Redraw the sample posters and link previews |
+
 ## License
 
 MIT. The bundled Space Grotesk font is under the [SIL Open Font License](assets/fonts/OFL.txt).

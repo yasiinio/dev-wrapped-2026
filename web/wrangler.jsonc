@@ -1,0 +1,6 @@
+{
+  "name": "dev-wrapped",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "binding": "ASSETS" }
+}

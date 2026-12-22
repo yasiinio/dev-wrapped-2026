@@ -1,5 +1,3 @@
-import { fileURLToPath } from "node:url";
-import { Resvg } from "@resvg/resvg-js";
 import { pickPersona, type Persona } from "./persona.js";
 import type { Stats } from "./stats.js";
 
@@ -23,7 +21,7 @@ const weekday = (day: number | null) => (day === null ? "–" : (WEEKDAYS[day] ?
 /** Largest size up to `max` at which the text fits, from Space Grotesk's average glyph width. */
 const fit = (value: string, width: number, max: number, em = 0.6) => Math.min(max, Math.floor(width / (value.length * em)));
 
-export function renderSvg(stats: Stats, name?: string, persona: Persona = pickPersona(stats)): string {
+export function renderSvg(stats: Stats, name?: string, persona: Persona = pickPersona(stats), address = "dev-wrapped-2026"): string {
   const { bg, ink, muted, low, high } = persona.palette;
   const { title, proof } = persona.copy(stats);
   const number = (n: number) => n.toLocaleString("en-US");
@@ -94,17 +92,6 @@ ${text(cx, cy + 62, 30, stats.total === 1 ? stats.unit : `${stats.unit}s`, muted
 ${factRow}
 <rect y="1262" width="${W}" height="88" fill="${ink}"/>
 ${text(M, 1318, 34, "What's yours?", bg, bold)}
-${text(W - M, 1317, 26, "dev-wrapped-2026", bg, 'text-anchor="end"')}
+${text(W - M, 1317, fit(address, 560, 26), address, bg, 'text-anchor="end"')}
 </svg>`;
-}
-
-export function renderPng(svg: string): Buffer {
-  const font = (file: string) => fileURLToPath(new URL(`../assets/fonts/${file}`, import.meta.url));
-  return new Resvg(svg, {
-    font: {
-      fontFiles: [font("SpaceGrotesk_500Medium.ttf"), font("SpaceGrotesk_700Bold.ttf")],
-      loadSystemFonts: false,
-      defaultFontFamily: "Space Grotesk",
-    },
-  }).render().asPng();
 }

@@ -1,4 +1,3 @@
-import { basename, extname } from "node:path";
 import type { Commit } from "./git.js";
 
 export interface Stats {
@@ -43,7 +42,7 @@ const GENERATED = /(^|\/)(node_modules|vendor|dist|build|generated)\/|\.min\.(js
 
 export function languageOf(file: string): string | undefined {
   if (GENERATED.test(file)) return undefined;
-  return LANGUAGES[extname(basename(file)).slice(1).toLowerCase()];
+  return LANGUAGES[/[^/]\.([^./]+)$/.exec(file)?.[1]?.toLowerCase() ?? ""];
 }
 
 /** Rebases, cherry-picks and second clones keep the author date and subject, but not the hash. */

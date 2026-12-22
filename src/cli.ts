@@ -4,9 +4,10 @@ import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
-import { renderPng, renderSvg } from "./card.js";
+import { renderSvg } from "./card.js";
 import { configuredEmail, findRepos, githubHandle, readCommits, type Commit } from "./git.js";
 import { fetchContributions, normalizeUsername } from "./github.js";
+import { renderPng } from "./png.js";
 import { computeStats, contributionStats, type Stats } from "./stats.js";
 
 const YEAR = 2026;

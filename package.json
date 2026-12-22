@@ -32,7 +32,10 @@
   "scripts": {
     "build": "tsc",
     "test": "tsc && node --test test/*.test.mjs",
-    "prepack": "rm -rf dist && tsc"
+    "prepack": "rm -rf dist && tsc",
+    "web": "npx --yes wrangler@4 dev -c web/wrangler.jsonc",
+    "web:check": "tsc -p web",
+    "web:images": "tsc && node web/images.mjs"
   },
   "license": "MIT",
   "dependencies": {

@@ -39,6 +39,8 @@ test("language gets one vote per commit and ignores generated files", () => {
   ], 2026, "2026-12-31");
   assert.equal(s.topLanguage, "TypeScript");
   assert.equal(languageOf("dist/app.js"), undefined);
+  assert.equal(languageOf("src/a.test.TS"), "TypeScript");
+  for (const f of ["Makefile", ".go", "src/.py", "a.b/c"]) assert.equal(languageOf(f), undefined);
 });
 
 test("pace compares commits per day, and needs enough data", () => {
@@ -147,7 +149,7 @@ test("accepts only real usernames", () => {
 });
 
 test("only github.ts can use the network", () => {
-  for (const f of ["cli", "git", "stats", "persona", "card"]) {
+  for (const f of ["cli", "git", "stats", "persona", "card", "png"]) {
     assert.doesNotMatch(readFileSync(new URL(`../dist/${f}.js`, import.meta.url), "utf8"), /\bfetch\(|node:(http|https|net|tls|dns)/);
   }
 });
