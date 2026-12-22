@@ -44,10 +44,19 @@ export async function findRepos(root: string, depth = 5): Promise<string[]> {
 
 export async function configuredEmail(cwd?: string): Promise<string | undefined> {
   try {
-    return (await git(["config", "user.email"], cwd)).trim().toLowerCase() || undefined;
+    return (await git(["config", "user.email"], cwd)).trim() || undefined;
   } catch {
     return undefined;
   }
+}
+
+/** GitHub's private commit emails contain the username: 123+octocat@users.noreply.github.com */
+export function githubHandle(emails: string[]): string | undefined {
+  for (const email of emails) {
+    const username = /^(?:\d+\+)?([a-z\d-]+)@users\.noreply\.github\.com$/i.exec(email)?.[1];
+    if (username) return `@${username}`;
+  }
+  return undefined;
 }
 
 export async function readCommits(repo: string, year: number, emails: Set<string>): Promise<Commit[]> {

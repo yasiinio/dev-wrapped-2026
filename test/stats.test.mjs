@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { renderSvg } from "../dist/card.js";
 import { PERSONAS, pickPersona } from "../dist/persona.js";
-import { findRepos, readCommits } from "../dist/git.js";
+import { findRepos, githubHandle, readCommits } from "../dist/git.js";
 import { computeStats, languageOf } from "../dist/stats.js";
 
 const commit = (date, subject = date, files = []) => ({ date, subject, files });
@@ -73,6 +73,12 @@ test("text is readable on every palette", () => {
     const [a, b] = [luminance(palette[key]), luminance(palette.bg)].sort((x, y) => y - x);
     assert.ok((a + 0.05) / (b + 0.05) >= 4.5, `${id} ${key}`);
   }
+});
+
+test("takes the handle only from GitHub's private emails", () => {
+  assert.equal(githubHandle(["me@example.com", "123+Octo-Cat@users.noreply.github.com"]), "@Octo-Cat");
+  assert.equal(githubHandle(["octocat@users.noreply.github.com"]), "@octocat");
+  assert.equal(githubHandle(["me@example.com", "x@users.noreply.github.com.evil.com"]), undefined);
 });
 
 test("empty year still renders, and names are escaped", () => {

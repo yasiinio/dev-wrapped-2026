@@ -4,7 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { renderPng, renderSvg } from "./card.js";
-import { configuredEmail, findRepos, readCommits, type Commit } from "./git.js";
+import { configuredEmail, findRepos, githubHandle, readCommits, type Commit } from "./git.js";
 import { computeStats, type Stats } from "./stats.js";
 
 const YEAR = 2026;
@@ -15,7 +15,8 @@ Usage: dev-wrapped-2026 [folder ...] [options]
 Folders are searched for git repositories (default: the current folder).
 
   --email <email>  Also count commits by this author email (repeatable)
-  --name <text>    Your name or handle, for the top of the card
+  --name <text>    Name on the card (default: your GitHub username, if your
+                   git email shows it). Use --name "" for none
   --out <file>     Output file (default: dev-wrapped-2026.png)
   --sample         Make a card from made-up data, reading no repositories
   --no-open        Do not open the card when it is ready
@@ -43,13 +44,14 @@ function today(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-async function scan(folders: string[], extraEmails: string[]): Promise<Stats> {
+async function scan(folders: string[], extraEmails: string[]): Promise<{ stats: Stats; handle?: string }> {
   const until = today() < `${YEAR}-12-31` ? today() : `${YEAR}-12-31`;
   const repos = [...new Set((await Promise.all(folders.map((f) => findRepos(resolve(f))))).flat())];
   if (!repos.length) throw new Error(`No git repositories found in ${folders.join(", ")}`);
 
   const configured = await Promise.all([configuredEmail(), ...repos.map((r) => configuredEmail(r))]);
-  const emails = new Set([...configured.filter((e) => e !== undefined), ...extraEmails.map((e) => e.toLowerCase())]);
+  const known = [...configured.filter((e) => e !== undefined), ...extraEmails];
+  const emails = new Set(known.map((e) => e.toLowerCase()));
   if (!emails.size) throw new Error("No author email found. Pass one with --email.");
 
   const commits: Commit[] = [];
@@ -66,7 +68,7 @@ async function scan(folders: string[], extraEmails: string[]): Promise<Stats> {
   console.log(`Counted as    ${[...emails].join(", ")}`);
   console.log(`Commits       ${stats.commits} in ${YEAR}`);
   if (!stats.commits) throw new Error(`No ${YEAR} commits by these emails. Add yours with --email.`);
-  return stats;
+  return { stats, handle: githubHandle(known) };
 }
 
 async function main() {
@@ -83,10 +85,13 @@ async function main() {
   });
   if (values.help) return console.log(HELP);
 
-  const stats = values.sample ? sample() : await scan(positionals.length ? positionals : ["."], values.email);
+  const { stats, handle } = values.sample ? { stats: sample() } : await scan(positionals.length ? positionals : ["."], values.email);
+  // An explicit --name wins, and --name "" leaves the card anonymous.
+  const name = values.name ?? handle;
   const out = resolve(values.out);
-  await writeFile(out, renderPng(renderSvg(stats, values.name)));
+  await writeFile(out, renderPng(renderSvg(stats, name)));
   console.log(`Card          ${out}`);
+  if (name === undefined && !values.sample) console.log("Tip           Add your handle with --name @you");
 
   if (!values["no-open"] && process.stdout.isTTY && process.platform !== "win32") {
     spawn(process.platform === "darwin" ? "open" : "xdg-open", [out], { stdio: "ignore", detached: true })

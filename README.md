@@ -19,7 +19,7 @@ It searches the folder for git repositories and writes `dev-wrapped-2026.png`. T
 | Option | Meaning |
 | --- | --- |
 | `--email <email>` | Also count commits by this author email. Repeatable. Your configured git emails are always counted. |
-| `--name <text>` | Your name or handle, for the top of the card |
+| `--name <text>` | Name at the top of the card. By default it is your GitHub username, if you use a GitHub `noreply` email in git. Use `--name ""` for none. |
 | `--out <file>` | Output file |
 | `--no-open` | Do not open the card when it is ready |
 
@@ -33,7 +33,7 @@ The ring has one ray for each day, clockwise from January 1 at the top. Longer r
 
 ## Privacy
 
-The tool makes no network requests. The card shows only numbers, dates and your top language: no repository names, commit messages or emails. The terminal output does show your emails.
+The tool makes no network requests. The card shows only numbers, dates, your top language and, when known, your GitHub username: no repository names, commit messages or emails. The terminal output does show your emails.
 
 ## How it counts
 
