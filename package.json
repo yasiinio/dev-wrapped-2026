@@ -1,8 +1,23 @@
 {
   "name": "dev-wrapped-2026",
   "version": "0.1.0",
-  "private": true,
-  "description": "Your year in git, as one shareable PNG. Runs locally, sends nothing.",
+  "description": "Your year in git, as one shareable poster. Runs locally, sends nothing.",
+  "keywords": [
+    "git",
+    "wrapped",
+    "year-in-review",
+    "commits",
+    "stats",
+    "cli",
+    "2026"
+  ],
+  "homepage": "https://github.com/yasiinio/dev-wrapped-2026#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yasiinio/dev-wrapped-2026.git"
+  },
+  "bugs": "https://github.com/yasiinio/dev-wrapped-2026/issues",
+  "author": "yasiinio (https://github.com/yasiinio)",
   "type": "module",
   "bin": {
     "dev-wrapped-2026": "dist/cli.js"
@@ -16,7 +31,8 @@
   },
   "scripts": {
     "build": "tsc",
-    "test": "tsc && node --test test/*.test.mjs"
+    "test": "tsc && node --test test/*.test.mjs",
+    "prepack": "rm -rf dist && tsc"
   },
   "license": "MIT",
   "dependencies": {

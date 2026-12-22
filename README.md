@@ -6,15 +6,13 @@ Your year in git, as one poster you can share. Every card gets its own headline,
 
 ## Run it
 
-Needs Node 22 or later and git. Not on npm yet, so run it from a clone:
+Needs [Node](https://nodejs.org) 22 or later and git.
 
 ```
-npm install
-npm run build
-node dist/cli.js ~/code
+npx dev-wrapped-2026 ~/code
 ```
 
-It searches the folder for git repositories and writes `dev-wrapped-2026.png`. To see a card without reading any repository, add `--sample`.
+Replace `~/code` with the folder that holds your repositories. It searches the folder for git repositories and writes `dev-wrapped-2026.png`. To see a card without reading any repository, add `--sample`.
 
 | Option | Meaning |
 | --- | --- |
@@ -42,6 +40,14 @@ The tool makes no network requests. The card shows only numbers, dates, your top
 - Commits with the same author date and message count once, so rebases and second clones do not inflate the total.
 - Hours and days follow the clock of the machine that made each commit.
 - The top language is the one touched by the most commits, not the most lines.
+
+## Development
+
+```
+npm install
+npm test
+node dist/cli.js --sample
+```
 
 ## License
 
