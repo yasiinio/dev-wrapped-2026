@@ -17,6 +17,9 @@ function mix(from: string, to: string, t: number): string {
     .join("")}`;
 }
 
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const weekday = (day: number | null) => (day === null ? "–" : (WEEKDAYS[day] ?? "–"));
+
 /** Largest size up to `max` at which the text fits, from Space Grotesk's average glyph width. */
 const fit = (value: string, width: number, max: number, em = 0.6) => Math.min(max, Math.floor(width / (value.length * em)));
 
@@ -56,12 +59,19 @@ export function renderSvg(stats: Stats, name?: string, persona: Persona = pickPe
     return text(x, y + 7, 21, label, muted, middle);
   }).join("");
 
-  const count = number(stats.commits);
+  const count = number(stats.total);
   const facts: [string, string][] = [
     [number(stats.longestStreak), "day streak"],
     [number(stats.activeDays), "active days"],
-    [stats.busiestHour === null ? "–" : `${String(stats.busiestHour).padStart(2, "0")}:00`, "busiest hour"],
-    [stats.topLanguage ?? "–", "top language"],
+    ...(stats.busiestHour === null
+      ? ([
+          [number(max), "on my biggest day"],
+          [weekday(stats.busiestWeekday), "busiest weekday"],
+        ] as [string, string][])
+      : ([
+          [`${String(stats.busiestHour).padStart(2, "0")}:00`, "busiest hour"],
+          [stats.topLanguage ?? "–", "top language"],
+        ] as [string, string][])),
   ];
   const columns = [M, M + 205, M + 430, M + 670];
   const factRow = facts
@@ -80,7 +90,7 @@ ${text(M, 204 + titleSize * 0.93 + 68, fit(proof, W - 2 * M, 33, 0.54), proof, i
 <g stroke-linecap="round">${rays}</g>
 ${months}
 ${text(cx, cy + 22, fit(count, 290, 104, 0.62), count, ink, `${bold} ${middle} letter-spacing="-2"`)}
-${text(cx, cy + 62, 30, stats.commits === 1 ? "commit" : "commits", muted, middle)}
+${text(cx, cy + 62, 30, stats.total === 1 ? stats.unit : `${stats.unit}s`, muted, middle)}
 ${factRow}
 <rect y="1262" width="${W}" height="88" fill="${ink}"/>
 ${text(M, 1318, 34, "What's yours?", bg, bold)}

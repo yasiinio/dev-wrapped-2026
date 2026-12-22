@@ -7,7 +7,8 @@ import { test } from "node:test";
 import { renderSvg } from "../dist/card.js";
 import { PERSONAS, pickPersona } from "../dist/persona.js";
 import { findRepos, githubHandle, readCommits } from "../dist/git.js";
-import { computeStats, languageOf } from "../dist/stats.js";
+import { normalizeUsername, parseCalendar } from "../dist/github.js";
+import { computeStats, contributionStats, languageOf } from "../dist/stats.js";
 
 const commit = (date, subject = date, files = []) => ({ date, subject, files });
 
@@ -28,7 +29,7 @@ test("drops other years, future dates and rebased copies", () => {
     commit("2025-12-31T12:00:00Z"), commit("2027-01-01T12:00:00Z"), commit("2026-12-30T12:00:00Z"),
     commit("2026-05-01T12:00:00Z", "a"), commit("2026-05-01T12:00:00Z", "a"), commit("2026-05-01T12:00:00Z", "b"),
   ], 2026, "2026-12-22");
-  assert.equal(s.commits, 2);
+  assert.equal(s.total, 2);
 });
 
 test("language gets one vote per commit and ignores generated files", () => {
@@ -49,17 +50,17 @@ test("pace compares commits per day, and needs enough data", () => {
 
 test("identical messages at different times all count", () => {
   const bumps = Array.from({ length: 30 }, (_, i) => commit(`2026-01-01T10:${10 + i}:00Z`, "bump version"));
-  assert.equal(computeStats(bumps, 2026, "2026-12-31").commits, 30);
+  assert.equal(computeStats(bumps, 2026, "2026-12-31").total, 30);
 });
 
-const base = { ...computeStats([], 2026, "2026-12-31"), commits: 900, activeDays: 200, longestStreak: 9, paceChange: 1.1 };
+const base = { ...computeStats([], 2026, "2026-12-31"), total: 900, activeDays: 200, longestStreak: 9, paceChange: 1.1 };
 base.days[99] = 34;
 
 test("each trait wins its own hook", () => {
   const cases = {
     night: { night: 0.4 }, early: { early: 0.4 }, weekend: { weekend: 0.5 }, office: { office: 0.95 },
     "second-half": { paceChange: 2 }, "first-half": { paceChange: 0 }, streak: { longestStreak: 45 },
-    machine: { activeDays: 50 }, polyglot: { languages: 6 }, "big-day": {}, quiet: { commits: 5, night: 1 },
+    machine: { activeDays: 50 }, polyglot: { languages: 6 }, "big-day": {}, quiet: { total: 5, night: 1 },
   };
   for (const [id, traits] of Object.entries(cases)) assert.equal(pickPersona({ ...base, ...traits }).id, id);
   assert.deepEqual(Object.keys(cases).sort(), PERSONAS.map((p) => p.id).sort());
@@ -114,7 +115,38 @@ test("reads a real repository, without stashes, merges or other authors", async 
   }
 });
 
-test("source has no network code", () => {
+/** The parts of GitHub's calendar markup that matter, listed week by week like the real page. */
+function calendar(counts, heading) {
+  const cells = Array.from({ length: 365 }, (_, i) => {
+    const date = new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+    const n = counts[date] ?? 0;
+    return `<td data-date="${date}" id="day-${i}" class="x"></td><tool-tip id="t${i}" for="day-${i}">${n ? n.toLocaleString("en-US") : "No"} contribution${n === 1 ? "" : "s"} on a day.</tool-tip>`;
+  });
+  return `<h2>\n ${heading}\n contributions\n in 2026</h2>${cells.reverse().join("")}`;
+}
+
+test("reads a GitHub calendar into contribution stats", () => {
+  const days = parseCalendar(calendar({ "2026-03-02": 1, "2026-03-03": 1200, "2026-03-07": 3 }, "1,204"), 2026);
+  const s = contributionStats(days, 2026, "2026-12-22");
+  assert.deepEqual([s.total, s.activeDays, s.longestStreak, s.busiestWeekday, s.days[61], s.days.length], [1204, 3, 2, 2, 1200, 356]);
+  assert.equal(s.busiestHour, null);
+  const svg = renderSvg(s, "@x");
+  assert.match(svg, />contributions</);
+  assert.match(svg, />Tuesday</);
+  assert.doesNotMatch(svg, /commits/);
+});
+
+test("refuses a calendar it cannot fully read", () => {
+  assert.throws(() => parseCalendar(calendar({ "2026-03-02": 1 }, "2"), 2026), /has changed/);
+  assert.throws(() => parseCalendar("<html></html>", 2026), /has changed/);
+});
+
+test("accepts only real usernames", () => {
+  assert.equal(normalizeUsername(" @octo-cat "), "octo-cat");
+  for (const bad of ["", "../x", "a b", "a/b", "a?b", "-a"]) assert.throws(() => normalizeUsername(bad));
+});
+
+test("only github.ts can use the network", () => {
   for (const f of ["cli", "git", "stats", "persona", "card"]) {
     assert.doesNotMatch(readFileSync(new URL(`../dist/${f}.js`, import.meta.url), "utf8"), /\bfetch\(|node:(http|https|net|tls|dns)/);
   }

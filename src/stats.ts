@@ -5,17 +5,21 @@ export interface Stats {
   year: number;
   /** Last day covered, YYYY-MM-DD */
   until: string;
-  commits: number;
-  /** Commits per day, from January 1 to `until` */
+  /** GitHub profiles count contributions: commits, pull requests, issues and reviews */
+  unit: "commit" | "contribution";
+  total: number;
+  /** Total per day, from January 1 to `until` */
   days: number[];
   activeDays: number;
   longestStreak: number;
-  /** 0-23, or null without commits */
+  /** 0-23, or null when unknown */
   busiestHour: number | null;
   topLanguage: string | null;
+  /** 0-6 from Sunday, or null without activity */
+  busiestWeekday: number | null;
   /** Languages touched by at least 5% of commits */
   languages: number;
-  /** Shares of all commits, 0-1 */
+  /** Shares of the total, 0-1. Those that need an hour are 0 when it is unknown. */
   night: number;
   early: number;
   weekend: number;
@@ -57,15 +61,57 @@ function mostCommon<T>(counts: Map<T, number>): T | null {
   return best;
 }
 
+type ByCommit = Pick<Stats, "unit" | "busiestHour" | "topLanguage" | "languages" | "night" | "early" | "office">;
+
+function fromDays(days: number[], year: number, until: string, rest: ByCommit): Stats {
+  const start = dayNumber(`${year}-01-01`);
+  const total = days.reduce((a, b) => a + b, 0);
+  const share = (n: number) => (total ? n / total : 0);
+
+  let longestStreak = 0;
+  let streak = 0;
+  const weekdays = new Map<number, number>();
+  days.forEach((n, i) => {
+    streak = n ? streak + 1 : 0;
+    longestStreak = Math.max(longestStreak, streak);
+    const weekday = new Date((start + i) * DAY).getUTCDay();
+    weekdays.set(weekday, (weekdays.get(weekday) ?? 0) + n);
+  });
+
+  const firstDays = dayNumber(`${year}-07-01`) - start;
+  const secondDays = days.length - firstDays;
+  const first = days.slice(0, firstDays).reduce((a, b) => a + b, 0);
+  const paceChange = first >= 20 && secondDays >= 60 ? (total - first) / secondDays / (first / firstDays) : null;
+
+  return {
+    ...rest, year, until, total, days, longestStreak, paceChange,
+    activeDays: days.filter(Boolean).length,
+    busiestWeekday: mostCommon(weekdays),
+    weekend: share((weekdays.get(0) ?? 0) + (weekdays.get(6) ?? 0)),
+    firstHalf: share(first),
+  };
+}
+
+const emptyDays = (year: number, until: string) =>
+  Array<number>(dayNumber(until) - dayNumber(`${year}-01-01`) + 1).fill(0);
+
+/** Stats from a GitHub profile, which has totals per day but no hours or languages. */
+export function contributionStats(byDate: Map<string, number>, year: number, until: string): Stats {
+  const start = dayNumber(`${year}-01-01`);
+  const days = emptyDays(year, until).map((_, i) => byDate.get(new Date((start + i) * DAY).toISOString().slice(0, 10)) ?? 0);
+  return fromDays(days, year, until, {
+    unit: "contribution", busiestHour: null, topLanguage: null, languages: 0, night: 0, early: 0, office: 0,
+  });
+}
+
 export function computeStats(input: Commit[], year: number, until: string): Stats {
   const commits = dedupe(input).filter((c) => c.date >= `${year}` && c.date.slice(0, 10) <= until);
   const start = dayNumber(`${year}-01-01`);
-  const days = Array<number>(dayNumber(until) - start + 1).fill(0);
+  const days = emptyDays(year, until);
   const hours = new Map<number, number>();
   const languages = new Map<string, number>();
   let night = 0;
   let early = 0;
-  let weekend = 0;
   let office = 0;
 
   for (const { date, files } of commits) {
@@ -76,33 +122,17 @@ export function computeStats(input: Commit[], year: number, until: string): Stat
     const isWeekend = [0, 6].includes(new Date(day * DAY).getUTCDay());
     if (hour >= 22 || hour < 5) night++;
     if (hour >= 5 && hour < 9) early++;
-    if (isWeekend) weekend++;
-    else if (hour >= 9 && hour < 18) office++;
+    if (!isWeekend && hour >= 9 && hour < 18) office++;
     // One vote per commit, so a single huge generated file cannot decide the winner.
     for (const lang of new Set(files.map(languageOf))) {
       if (lang) languages.set(lang, (languages.get(lang) ?? 0) + 1);
     }
   }
 
-  let longestStreak = 0;
-  let streak = 0;
-  for (const n of days) {
-    streak = n ? streak + 1 : 0;
-    longestStreak = Math.max(longestStreak, streak);
-  }
-
-  const total = commits.length;
-  const firstDays = dayNumber(`${year}-07-01`) - start;
-  const secondDays = days.length - firstDays;
-  const first = days.slice(0, firstDays).reduce((a, b) => a + b, 0);
-  const paceChange = first >= 20 && secondDays >= 60 ? (total - first) / secondDays / (first / firstDays) : null;
-  const share = (n: number) => (total ? n / total : 0);
-
-  return {
-    year, until, commits: total, days, activeDays: days.filter(Boolean).length, longestStreak,
-    busiestHour: mostCommon(hours), topLanguage: mostCommon(languages),
-    languages: [...languages.values()].filter((n) => n >= total * 0.05).length,
-    night: share(night), early: share(early), weekend: share(weekend), office: share(office),
-    firstHalf: share(first), paceChange,
-  };
+  const share = (n: number) => (commits.length ? n / commits.length : 0);
+  return fromDays(days, year, until, {
+    unit: "commit", busiestHour: mostCommon(hours), topLanguage: mostCommon(languages),
+    languages: [...languages.values()].filter((n) => n >= commits.length * 0.05).length,
+    night: share(night), early: share(early), office: share(office),
+  });
 }

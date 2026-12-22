@@ -2,21 +2,23 @@
 import { spawn } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { renderPng, renderSvg } from "./card.js";
 import { configuredEmail, findRepos, githubHandle, readCommits, type Commit } from "./git.js";
-import { computeStats, type Stats } from "./stats.js";
+import { fetchContributions, normalizeUsername } from "./github.js";
+import { computeStats, contributionStats, type Stats } from "./stats.js";
 
 const YEAR = 2026;
-const HELP = `Your year in git, as one PNG. Everything stays on this machine.
+const HELP = `Your year in git, as one PNG.
 
-Usage: dev-wrapped-2026 [folder ...] [options]
+Usage: dev-wrapped-2026                      Asks for your GitHub username
+       dev-wrapped-2026 --github <username>  Card from a public GitHub profile
+       dev-wrapped-2026 <folder ...>         Card from the repositories in these
+                                             folders, without using the network
 
-Folders are searched for git repositories (default: the current folder).
-
-  --email <email>  Also count commits by this author email (repeatable)
-  --name <text>    Name on the card (default: your GitHub username, if your
-                   git email shows it). Use --name "" for none
+  --email <email>  With folders, also count commits by this author email (repeatable)
+  --name <text>    Name on the card (default: your GitHub username, if known). Use --name "" for none
   --out <file>     Output file (default: dev-wrapped-2026.png)
   --sample         Make a card from made-up data, reading no repositories
   --no-open        Do not open the card when it is ready
@@ -44,8 +46,29 @@ function today(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+const lastDay = () => (today() < `${YEAR}-12-31` ? today() : `${YEAR}-12-31`);
+
+async function profile(input: string): Promise<{ stats: Stats; handle: string }> {
+  const username = normalizeUsername(input);
+  const stats = contributionStats(await fetchContributions(username, YEAR), YEAR, lastDay());
+  console.log(`GitHub        @${username}`);
+  console.log(`Contributions ${stats.total} in ${YEAR}`);
+  console.log("Note          Private work counts only if your profile shows private contributions.");
+  if (!stats.total) throw new Error(`No ${YEAR} contributions on this profile.`);
+  return { stats, handle: `@${username}` };
+}
+
+async function askUsername(): Promise<string> {
+  const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await prompt.question("GitHub username: ");
+  } finally {
+    prompt.close();
+  }
+}
+
 async function scan(folders: string[], extraEmails: string[]): Promise<{ stats: Stats; handle?: string }> {
-  const until = today() < `${YEAR}-12-31` ? today() : `${YEAR}-12-31`;
+  const until = lastDay();
   const repos = [...new Set((await Promise.all(folders.map((f) => findRepos(resolve(f))))).flat())];
   if (!repos.length) throw new Error(`No git repositories found in ${folders.join(", ")}`);
 
@@ -66,8 +89,8 @@ async function scan(folders: string[], extraEmails: string[]): Promise<{ stats: 
   const stats = computeStats(commits, YEAR, until);
   console.log(`Repositories  ${repos.length}${unreadable ? ` (${unreadable} could not be read)` : ""}`);
   console.log(`Counted as    ${[...emails].join(", ")}`);
-  console.log(`Commits       ${stats.commits} in ${YEAR}`);
-  if (!stats.commits) throw new Error(`No ${YEAR} commits by these emails. Add yours with --email.`);
+  console.log(`Commits       ${stats.total} in ${YEAR}`);
+  if (!stats.total) throw new Error(`No ${YEAR} commits by these emails. Add yours with --email.`);
   return { stats, handle: githubHandle(known) };
 }
 
@@ -76,6 +99,7 @@ async function main() {
     allowPositionals: true,
     options: {
       email: { type: "string", multiple: true, default: [] },
+      github: { type: "string" },
       name: { type: "string" },
       out: { type: "string", default: "dev-wrapped-2026.png" },
       sample: { type: "boolean", default: false },
@@ -85,7 +109,18 @@ async function main() {
   });
   if (values.help) return console.log(HELP);
 
-  const { stats, handle } = values.sample ? { stats: sample() } : await scan(positionals.length ? positionals : ["."], values.email);
+  if (values.github !== undefined && positionals.length) throw new Error("Use either --github or folders, not both.");
+
+  let username = values.github;
+  if (username === undefined && !positionals.length && !values.sample) {
+    if (!process.stdin.isTTY) throw new Error("Pass --github <username> or a folder of repositories. See --help.");
+    username = await askUsername();
+  }
+  const { stats, handle } = values.sample
+    ? { stats: sample(), handle: undefined }
+    : username !== undefined
+      ? await profile(username)
+      : await scan(positionals, values.email);
   // An explicit --name wins, and --name "" leaves the card anonymous.
   const name = values.name ?? handle;
   const out = resolve(values.out);

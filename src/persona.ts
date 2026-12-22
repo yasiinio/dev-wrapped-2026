@@ -23,7 +23,8 @@ export interface Persona {
 
 const outOf100 = (share: number) => Math.round(share * 100);
 const decimal = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
-const perActiveDay = (s: Stats) => (s.activeDays ? s.commits / s.activeDays : 0);
+export const counted = (n: number, s: Stats) => `${n.toLocaleString("en-US")} ${s.unit}${n === 1 ? "" : "s"}`;
+const perActiveDay = (s: Stats) => (s.activeDays ? s.total / s.activeDays : 0);
 
 function biggestDay(s: Stats): { date: string; count: number } {
   const count = Math.max(...s.days);
@@ -34,7 +35,7 @@ function biggestDay(s: Stats): { date: string; count: number } {
 const QUIET: Persona = {
   id: "quiet",
   palette: { bg: "#E6DDF5", ink: "#22103D", muted: "#544070", low: "#A890CC", high: "#7A1FE0" },
-  copy: (s) => ({ title: ["Quality", "over quantity"], proof: `${s.commits} commits. I picked my moments.` }),
+  copy: (s) => ({ title: ["Quality", "over quantity"], proof: `${counted(s.total, s)}. I picked my moments.` }),
 };
 
 const BIG_DAY: Persona = {
@@ -42,7 +43,7 @@ const BIG_DAY: Persona = {
   palette: { bg: "#19D3C5", ink: "#00211F", muted: "#004A45", low: "#0A9488", high: "#00211F" },
   copy: (s) => {
     const { date, count } = biggestDay(s);
-    return { title: ["One day I", "went all in"], proof: `${date}: ${count} commits in a single day.` };
+    return { title: ["One day I", "went all in"], proof: `${date}: ${counted(count, s)} in a single day.` };
   },
 };
 
@@ -52,19 +53,19 @@ const CONTENDERS: (Persona & { score: (s: Stats) => number })[] = [
     id: "night",
     score: (s) => s.night / 0.25,
     palette: { bg: "#17124D", ink: "#F6F3FF", muted: "#B9B2EA", low: "#5A4FC4", high: "#FFE14D" },
-    copy: (s) => ({ title: ["I code when", "you sleep"], proof: `${outOf100(s.night)} of every 100 commits landed between 10 pm and 5 am.` }),
+    copy: (s) => ({ title: ["I code when", "you sleep"], proof: `${outOf100(s.night)} of every 100 ${s.unit}s landed between 10 pm and 5 am.` }),
   },
   {
     id: "early",
     score: (s) => s.early / 0.25,
     palette: { bg: "#FFC83D", ink: "#2B1700", muted: "#5C3A00", low: "#C98300", high: "#C4200A" },
-    copy: (s) => ({ title: ["Shipped", "before coffee"], proof: `${outOf100(s.early)} of every 100 commits landed before 9 am.` }),
+    copy: (s) => ({ title: ["Shipped", "before coffee"], proof: `${outOf100(s.early)} of every 100 ${s.unit}s landed before 9 am.` }),
   },
   {
     id: "weekend",
     score: (s) => s.weekend / 0.3,
     palette: { bg: "#FF8FC7", ink: "#33001D", muted: "#5E0A38", low: "#D4528F", high: "#5B00B8" },
-    copy: (s) => ({ title: ["Weekend?", "What weekend?"], proof: `${outOf100(s.weekend)} of every 100 commits landed on a weekend.` }),
+    copy: (s) => ({ title: ["Weekend?", "What weekend?"], proof: `${outOf100(s.weekend)} of every 100 ${s.unit}s landed on a weekend.` }),
   },
   {
     id: "second-half",
@@ -76,7 +77,7 @@ const CONTENDERS: (Persona & { score: (s: Stats) => number })[] = [
     id: "first-half",
     score: (s) => (s.paceChange === null ? 0 : 1 / Math.max(s.paceChange, 0.1) / 1.5),
     palette: { bg: "#0B6E4F", ink: "#F2FFF8", muted: "#BCE8D4", low: "#3FA37F", high: "#FFD23F" },
-    copy: (s) => ({ title: ["Done", "by summer"], proof: `${outOf100(s.firstHalf)} of every 100 commits landed before July.` }),
+    copy: (s) => ({ title: ["Done", "by summer"], proof: `${outOf100(s.firstHalf)} of every 100 ${s.unit}s landed before July.` }),
   },
   {
     id: "streak",
@@ -88,13 +89,13 @@ const CONTENDERS: (Persona & { score: (s: Stats) => number })[] = [
     id: "machine",
     score: (s) => perActiveDay(s) / 12,
     palette: { bg: "#101010", ink: "#FFFFFF", muted: "#B5B5B5", low: "#6B6B6B", high: "#FF3B30" },
-    copy: (s) => ({ title: ["Am I even", "human?"], proof: `${decimal(perActiveDay(s))} commits on an average coding day.` }),
+    copy: (s) => ({ title: ["Am I even", "human?"], proof: `${decimal(perActiveDay(s))} ${s.unit}s on an average coding day.` }),
   },
   {
     id: "office",
     score: (s) => s.office / 0.85,
     palette: { bg: "#CFE3FF", ink: "#08204A", muted: "#2B4A80", low: "#7FA6E0", high: "#1240E0" },
-    copy: (s) => ({ title: ["Laptop shut", "at six"], proof: `${outOf100(s.office)} of every 100 commits landed in office hours.` }),
+    copy: (s) => ({ title: ["Laptop shut", "at six"], proof: `${outOf100(s.office)} of every 100 ${s.unit}s landed in office hours.` }),
   },
   {
     id: "polyglot",
@@ -108,7 +109,7 @@ export const PERSONAS: Persona[] = [...CONTENDERS, BIG_DAY, QUIET];
 
 export function pickPersona(stats: Stats): Persona {
   // Shares and ratios say little about a handful of commits.
-  if (stats.commits < 30) return QUIET;
+  if (stats.total < 30) return QUIET;
   const best = CONTENDERS.map((p) => ({ p, score: p.score(stats) })).sort((a, b) => b.score - a.score)[0];
   return best && best.score >= 1 ? best.p : BIG_DAY;
 }

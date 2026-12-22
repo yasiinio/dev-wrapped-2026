@@ -1,7 +1,7 @@
 {
   "name": "dev-wrapped-2026",
-  "version": "0.1.0",
-  "description": "Your year in git, as one shareable poster. Runs locally, sends nothing.",
+  "version": "0.2.0",
+  "description": "Your year in git, as one shareable poster. From a GitHub username or local repositories.",
   "keywords": [
     "git",
     "wrapped",
