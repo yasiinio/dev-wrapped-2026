@@ -2,6 +2,7 @@ node_modules/
 dist/
 *.png
 !docs/*.png
+!docs/duyuru/*.png
 .DS_Store
 /cards/
 !web/public/**/*.png

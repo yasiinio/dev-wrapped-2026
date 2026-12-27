@@ -80,11 +80,14 @@ ${SAMPLES.map(([id, title]) => `<li><img src="/cards/${id}.png" width="540" heig
   });
 }
 
+const days = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 export function posterPage(url: URL, username: string, stats: Stats, persona: Persona, svg: string): string {
   const { title, proof } = persona.copy(stats);
   const headline = title.join(" ");
   const address = `${url.origin}/${username}`;
-  const post = `${headline}${/[.?!]$/.test(headline) ? "" : "."} ${counted(stats.total, stats)} in ${stats.year}. What's yours?`;
+  const sentence = /[.?!]$/.test(headline) ? headline : `${headline}.`;
+  const post = `${sentence} ${counted(stats.total, stats)} in ${stats.year}. What's yours?`;
   const { bg, ink, muted } = persona.palette;
   return layout({
     url,
@@ -94,7 +97,7 @@ export function posterPage(url: URL, username: string, stats: Stats, persona: Pe
     style: `--bg:${bg};--ink:${ink};--muted:${muted}`,
     body: `<main class="result">
 <h1 class="hidden">@${escape(username)}: ${escape(headline)}</h1>
-<div class="poster" role="img" aria-label="Poster: ${escape(`${headline}. ${proof} ${counted(stats.total, stats)}, ${stats.activeDays} active days, longest streak ${stats.longestStreak} days.`)}">${svg}</div>
+<div class="poster" role="img" aria-label="Poster: ${escape(`${sentence} ${proof} ${counted(stats.total, stats)}, ${days(stats.activeDays, "active day")}, longest streak ${days(stats.longestStreak, "day")}.`)}">${svg}</div>
 <section>
 <h2>Is this you?</h2>
 <div class="actions">

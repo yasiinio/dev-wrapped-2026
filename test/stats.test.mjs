@@ -89,6 +89,14 @@ test("empty year still renders, and names are escaped", () => {
   assert.ok(!svg.includes("NaN") && !svg.includes("<b>"));
 });
 
+test("a long name leaves room for the year, and one day is singular", () => {
+  const one = contributionStats(new Map([["2026-05-05", 1]]), 2026, "2026-12-31");
+  const size = (name) => Number(/font-size="(\d+)"[^>]*>[^<]*My year in git</.exec(renderSvg(one, name))[1]);
+  assert.equal(size("@yasiinio"), 28);
+  assert.ok(size("@" + "x".repeat(39)) < 28);
+  assert.match(renderSvg(one), />active day</);
+});
+
 test("reads a real repository, without stashes, merges or other authors", async () => {
   const root = mkdtempSync(join(tmpdir(), "wrapped-"));
   const repo = join(root, "group", "repo");

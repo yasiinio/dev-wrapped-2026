@@ -60,7 +60,7 @@ export function renderSvg(stats: Stats, name?: string, persona: Persona = pickPe
   const count = number(stats.total);
   const facts: [string, string][] = [
     [number(stats.longestStreak), "day streak"],
-    [number(stats.activeDays), "active days"],
+    [number(stats.activeDays), stats.activeDays === 1 ? "active day" : "active days"],
     ...(stats.busiestHour === null
       ? ([
           [number(max), "on my biggest day"],
@@ -77,11 +77,12 @@ export function renderSvg(stats: Stats, name?: string, persona: Persona = pickPe
       text(columns[i] ?? M, 1192, fit(value, 260, 46), value, ink, bold) + text(columns[i] ?? M, 1224, 22, label, muted))
     .join("");
 
+  const header = name ? `${name} · My year in git` : "My year in git";
   const titleSize = Math.min(...title.map((line) => fit(line, W - 2 * M, 124, 0.57)));
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Space Grotesk" font-weight="500">
 <rect width="${W}" height="${H}" fill="${bg}"/>
-${text(M, 68, 28, name ? `${name} · My year in git` : "My year in git", muted)}
+${text(M, 68, fit(header, W - 2 * M - 90, 28, 0.54), header, muted)}
 ${text(W - M, 68, 28, String(stats.year), ink, `${bold} text-anchor="end"`)}
 ${title.map((line, i) => text(M - 6, 204 + i * titleSize * 0.93, titleSize, line, ink, `${bold} letter-spacing="${-titleSize * 0.03}"`)).join("")}
 ${text(M, 204 + titleSize * 0.93 + 68, fit(proof, W - 2 * M, 33, 0.54), proof, ink)}
