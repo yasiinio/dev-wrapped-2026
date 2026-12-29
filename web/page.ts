@@ -37,7 +37,7 @@ const layout = ({ url, title, description, image, body, style = "" }: Page) => `
 <body${style ? ` style="${escape(style)}"` : ""}>
 ${body}
 <footer>
-<p>Made from your public GitHub profile. Not affiliated with GitHub. Profiles are cached for about an hour and not stored after that.</p>
+<p>Made from your public GitHub profile. Not affiliated with GitHub. Profiles are cached for a few minutes and not stored after that.</p>
 <p><a href="${REPO}">Source code</a></p>
 </footer>
 </body>
@@ -60,7 +60,16 @@ const SAMPLES: [string, string][] = [
   ["big-day", "One day I went all in"],
 ];
 
-export function homePage(url: URL, error?: string): string {
+/** GitHub hides private work by default, so most people with a day job see a low number at first. */
+const privateHelp = (username: string) => `<ol>
+<li>Open <a href="https://github.com/${escape(username)}" target="_blank" rel="noopener">your GitHub profile</a> while signed in.</li>
+<li>Above the green squares, click <strong>Contribution settings</strong>, then <strong>Private contributions</strong>.</li>
+<li>Wait about five minutes, then try again here.</li>
+</ol>
+<p>Others only see how many contributions you made each day, not the details.</p>`;
+
+/** `emptyUser` is someone whose public calendar has nothing in it. They get the steps to fix that. */
+export function homePage(url: URL, error?: string, emptyUser?: string): string {
   return layout({
     url,
     title: "What kind of developer were you in 2026?",
@@ -71,6 +80,7 @@ export function homePage(url: URL, error?: string): string {
 <h1>What kind of developer were you in 2026?</h1>
 <p class="lead">Your GitHub year, as one poster. No login, no install.</p>
 ${error ? `<p class="error" role="alert">${escape(error)}</p>` : ""}
+${emptyUser ? `<div class="help"><p><strong>Work in private repositories?</strong> GitHub hides it until you turn it on:</p>\n${privateHelp(emptyUser)}</div>` : ""}
 ${form("Show me")}
 </section>
 <ul class="samples" aria-label="Sample posters">
@@ -79,6 +89,9 @@ ${SAMPLES.map(([id, title]) => `<li><img src="/cards/${id}.png" width="540" heig
 </main>`,
   });
 }
+
+/** Below this, the steps for private work start out open. */
+const LOW = 100;
 
 const days = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -106,7 +119,11 @@ export function posterPage(url: URL, username: string, stats: Stats, persona: Pe
 <button type="button" id="share" data-text="${escape(post)}" data-url="${escape(address)}" hidden>Share image</button>
 </div>
 <p id="status" role="status"></p>
-<p class="note">Number too low? Private work counts only if your GitHub profile shows private contributions.</p>
+<details class="help"${stats.total < LOW ? " open" : ""}>
+<summary>Number too low?</summary>
+<p>GitHub hides work in private repositories until you turn it on:</p>
+${privateHelp(username)}
+</details>
 <h2>Now try a friend</h2>
 ${form("Show me")}
 </section>

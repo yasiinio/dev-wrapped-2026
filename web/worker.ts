@@ -9,7 +9,8 @@ interface Env {
 }
 
 const YEAR = 2026;
-const HOUR = 3600;
+// Short, so people who turn on private contributions soon see the new number.
+const CACHE_SECONDS = 300;
 
 const SECURITY = {
   // The poster is an inline SVG. Downloading it draws that SVG on a canvas from a blob.
@@ -26,18 +27,18 @@ function html(body: string, status = 200, headers: Record<string, string> = {}):
 async function poster(input: string, url: URL): Promise<Response> {
   try {
     const username = normalizeUsername(input);
-    // Cloudflare keeps GitHub's answer for an hour, so a popular poster costs GitHub one request.
-    const cache = { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": HOUR, "404": 60, "500-599": 0 } } };
+    // Cloudflare keeps GitHub's answer for a few minutes, so a popular poster costs GitHub one request.
+    const cache = { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": CACHE_SECONDS, "404": 60, "500-599": 0 } } };
     const days = await fetchContributions(username, YEAR, cache as RequestInit);
     const today = new Date().toISOString().slice(0, 10);
     const stats = contributionStats(days, YEAR, today < `${YEAR}-12-31` ? today : `${YEAR}-12-31`);
     if (!stats.total) {
-      return html(homePage(url, `@${username} has no public contributions in ${YEAR}. If your work is private, turn on private contributions in your GitHub profile, then try again.`), 404);
+      return html(homePage(url, `@${username} has no public contributions in ${YEAR}.`, username), 404);
     }
     const persona = pickPersona(stats);
     const svg = renderSvg(stats, `@${username}`, persona, url.host);
     return html(posterPage(url, username, stats, persona, svg), 200, {
-      "cache-control": `public, max-age=${HOUR}`,
+      "cache-control": `public, max-age=${CACHE_SECONDS}`,
       // People share their own poster. Search engines should not list everyone's.
       "x-robots-tag": "noindex",
     });
