@@ -4,7 +4,7 @@ Your year in git, as one poster you can share. Every card gets its own headline,
 
 <img src="docs/sample.png" width="420" alt="Sample card with made-up data. Headline: I code when you sleep. Below it, a ring with one ray for each day of 2026 around the total, 1,030 commits">
 
-**[Make yours in the browser](https://dev-wrapped.yasin-olgun.workers.dev)**: type a GitHub username, no login and nothing to install.
+**[Make yours in the browser](https://wrapped.yasinolgun.dev)**: type a GitHub username, no login and nothing to install.
 
 ## Run it on your computer
 

@@ -2,5 +2,8 @@
   "name": "dev-wrapped",
   "main": "worker.ts",
   "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "wrapped.yasinolgun.dev", "custom_domain": true }],
+  // Keeps posters already shared on dev-wrapped.yasin-olgun.workers.dev working.
+  "workers_dev": true,
   "assets": { "directory": "./public", "binding": "ASSETS" }
 }
